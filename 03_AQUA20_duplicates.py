@@ -71,6 +71,19 @@ CLASS_NAMES = (
     if hasattr(aq_train_ds.features["label"], "names")
     else [str(i) for i in range(20)]
 )
+# Rename classes to be in line with global naming conventions
+_RENAME = {
+    "marine_dolphin": "MarineDolphin",
+    "fishInGroups":   "FishInGroups",
+    "seaAnemone":     "SeaAnemone",
+    "seaCucumber":    "SeaCucumber",
+    "seaSlug":        "SeaSlug",
+    "seaUrchin":      "SeaUrchin",
+}
+CLASS_NAMES = [
+    _RENAME.get(n, n.capitalize() if n.islower() else n)
+    for n in CLASS_NAMES
+]
 
 n_train = len(train_labels)
 n_test  = len(test_labels)
@@ -80,7 +93,7 @@ print(f"Test:  {n_test} images")
 print(f"Classes: {CLASS_NAMES}")
 
 
-# In[ ]:
+# In[4]:
 
 
 import hashlib
@@ -279,12 +292,12 @@ CONFLICT_TEST_IDX = np.array(sorted(
     for m in g if m["split"] == "test"))
 
 
-# In[ ]:
+# In[5]:
 
 
 import matplotlib.pyplot as plt
 
-RESULTS_DIR = EXPERIMENT_ROOT / "results" / "100_runs_cls_only" 
+RESULTS_DIR = EXPERIMENT_ROOT / "results" / "100_runs_cls_only"
 
 FIGURES_DIR = RESULTS_DIR / "figures"
 
@@ -303,7 +316,7 @@ for g in strad_examples:
 print(f"Saved: {FIGURES_DIR}/label_conflicts.pdf")
 
 
-# In[ ]:
+# In[6]:
 
 
 _ds = {"train": aq_train_ds, "test": aq_test_ds}
@@ -322,7 +335,7 @@ fig.savefig(FIGURES_DIR / "label_conflicts.pdf", dpi=200, bbox_inches="tight")
 print(f"Saved: {FIGURES_DIR}/label_conflicts.pdf")
 
 
-# In[ ]:
+# In[7]:
 
 
 # ---- 6. visual verification of EVERY straddling group --------------------
@@ -366,7 +379,7 @@ print(f"[verify] confirmed same photograph: "
       f"{len(strad_examples) - len(NOT_SAME_PHOTO)}/{len(strad_examples)} groups")
 
 
-# In[ ]:
+# In[8]:
 
 
 # # Leakage re-evaluation: test set with duplicated images removed
@@ -403,20 +416,8 @@ print(f"Dataset: {DATASET_PATH}")
 # In[ ]:
 
 
-# -----------------------------
-# Load dataset labels
-# -----------------------------
-full_ds = load_from_disk(str(DATASET_PATH))
-aq_train_ds = full_ds["train"]
-
 all_train_labels = np.array([ex["label"] for ex in aq_train_ds])
 all_test_labels = np.array([ex["label"] for ex in full_ds["test"]])
-
-CLASS_NAMES = (
-    aq_train_ds.features["label"].names
-    if hasattr(aq_train_ds.features["label"], "names")
-    else [str(i) for i in range(20)]
-)
 
 eligible_classes = sorted(np.unique(all_train_labels).tolist())
 label_remap = {orig: new for new, orig in enumerate(eligible_classes)}

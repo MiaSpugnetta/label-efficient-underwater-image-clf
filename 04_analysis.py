@@ -86,6 +86,21 @@ CLASS_NAMES = (
     else [str(i) for i in range(20)]
 )
 
+
+# AQUA20 naming conventions are inconsistent, so we need to rename some classes.
+_RENAME = {
+    "marine_dolphin": "MarineDolphin",
+    "fishInGroups":   "FishInGroups",
+    "seaAnemone":     "SeaAnemone",
+    "seaCucumber":    "SeaCucumber",
+    "seaSlug":        "SeaSlug",
+    "seaUrchin":      "SeaUrchin",
+}
+CLASS_NAMES = [
+    _RENAME.get(n, n.capitalize() if n.islower() else n)
+    for n in CLASS_NAMES
+]
+
 eligible_classes = sorted(np.unique(all_train_labels).tolist())
 label_remap = {orig: new for new, orig in enumerate(eligible_classes)}
 
@@ -189,30 +204,29 @@ print(f"Saved: {FIGURES_DIR}/tsne_cls.pdf")
 # In[4]:
 
 
-# ConvNeXt fully supervised results from AQUA20 (Fuad et al., 2026, Table 4)
 convnext_f1 = {
-    "coral": 0.9058, "crab": 0.8571, "diver": 1.0000, "eel": 0.8352,
-    "fish": 0.9182, "fishInGroups": 0.7463, "flatworm": 0.8462,
-    "jellyfish": 0.9615, "marine_dolphin": 0.7368, "octopus": 0.7500,
-    "rayfish": 0.9634, "seaAnemone": 0.8986, "seaCucumber": 0.9474,
-    "seaSlug": 0.9231, "seaUrchin": 0.8387, "shark": 0.8649,
-    "shrimp": 0.9524, "squid": 0.8889, "starfish": 0.9620, "turtle": 0.9868,
+    "Coral": 0.9058, "Crab": 0.8571, "Diver": 1.0000, "Eel": 0.8352,
+    "Fish": 0.9182, "FishInGroups": 0.7463, "Flatworm": 0.8462,
+    "Jellyfish": 0.9615, "MarineDolphin": 0.7368, "Octopus": 0.7500,
+    "Rayfish": 0.9634, "SeaAnemone": 0.8986, "SeaCucumber": 0.9474,
+    "SeaSlug": 0.9231, "SeaUrchin": 0.8387, "Shark": 0.8649,
+    "Shrimp": 0.9524, "Squid": 0.8889, "Starfish": 0.9620, "Turtle": 0.9868,
 }
 convnext_precision = {
-    "coral": 0.8871, "crab": 0.9000, "diver": 1.0000, "eel": 0.7600,
-    "fish": 0.9182, "fishInGroups": 0.8065, "flatworm": 0.8462,
-    "jellyfish": 0.9259, "marine_dolphin": 0.7778, "octopus": 1.0000,
-    "rayfish": 0.9583, "seaAnemone": 0.9155, "seaCucumber": 1.0000,
-    "seaSlug": 0.9474, "seaUrchin": 0.7879, "shark": 0.8889,
-    "shrimp": 1.0000, "squid": 1.0000, "starfish": 0.9744, "turtle": 0.9868,
+    "Coral": 0.8871, "Crab": 0.9000, "Diver": 1.0000, "Eel": 0.7600,
+    "Fish": 0.9182, "FishInGroups": 0.8065, "Flatworm": 0.8462,
+    "Jellyfish": 0.9259, "MarineDolphin": 0.7778, "Octopus": 1.0000,
+    "Rayfish": 0.9583, "SeaAnemone": 0.9155, "SeaCucumber": 1.0000,
+    "SeaSlug": 0.9474, "SeaUrchin": 0.7879, "Shark": 0.8889,
+    "Shrimp": 1.0000, "Squid": 1.0000, "Starfish": 0.9744, "Turtle": 0.9868,
 }
 convnext_recall = {
-    "coral": 0.9253, "crab": 0.8182, "diver": 1.0000, "eel": 0.9268,
-    "fish": 0.9182, "fishInGroups": 0.6944, "flatworm": 0.8462,
-    "jellyfish": 1.0000, "marine_dolphin": 0.7000, "octopus": 0.6000,
-    "rayfish": 0.9684, "seaAnemone": 0.8824, "seaCucumber": 0.9000,
-    "seaSlug": 0.9000, "seaUrchin": 0.8966, "shark": 0.8421,
-    "shrimp": 0.9091, "squid": 0.8000, "starfish": 0.9500, "turtle": 0.9868,
+    "Coral": 0.9253, "Crab": 0.8182, "Diver": 1.0000, "Eel": 0.9268,
+    "Fish": 0.9182, "FishInGroups": 0.6944, "Flatworm": 0.8462,
+    "Jellyfish": 1.0000, "MarineDolphin": 0.7000, "Octopus": 0.6000,
+    "Rayfish": 0.9684, "SeaAnemone": 0.8824, "SeaCucumber": 0.9000,
+    "SeaSlug": 0.9000, "SeaUrchin": 0.8966, "Shark": 0.8421,
+    "Shrimp": 0.9091, "Squid": 0.8000, "Starfish": 0.9500, "Turtle": 0.9868,
 }
 
 CONVNEXT_MACRO_F1 = np.mean(list(convnext_f1.values()))
@@ -297,7 +311,21 @@ print(f"\n  Delta F1:      +{split_f1_mean - CONVNEXT_MACRO_F1:.3f}")
 print(f"  Delta Acc:     +{split_acc_mean - CONVNEXT_ACC:.3f}")
 
 
+# ### CIs
+
 # In[8]:
+
+
+ci_f1 = np.percentile(split_80_20["test_f1"], [2.5, 97.5])
+ci_acc = np.percentile(split_80_20["test_acc"], [2.5, 97.5])
+
+print("80/20 Percentile 95% CIs (n=100 runs)")
+print("=" * 50)
+print(f"  Macro F1 95% CI:  {ci_f1[0]:.3f}--{ci_f1[1]:.3f}")
+print(f"  Accuracy 95% CI:  {ci_acc[0]:.3f}--{ci_acc[1]:.3f}")
+
+
+# In[9]:
 
 
 # Fraction of runs exceeding ConvNeXt macro F1
@@ -309,7 +337,7 @@ print(f"  Runs exceeding ConvNeXt F1: {n_above}/{len(split_80_20['test_f1'])} "
 
 # ## per class
 
-# In[9]:
+# In[10]:
 
 
 # Compute per-class F1 from 80/20 predictions
@@ -363,7 +391,7 @@ n_wins = (df_perclass["delta_f1"] > 0).sum()
 print(f"\nClasses beating ConvNeXt: {n_wins}/{n_classes}")
 
 
-# In[10]:
+# In[11]:
 
 
 df_delta = df_perclass.sort_values("delta_f1", ascending=True).copy()
@@ -394,7 +422,213 @@ fig.savefig(f"{FIGURES_DIR}/delta_f1_per_class_cls.pdf", dpi=300)
 plt.show()
 
 
-# In[11]:
+# ### Class imbalance correlation and visualisation
+
+# In[12]:
+
+
+# Class imbalance: Spearman correlation (80/20, n=100 runs)
+from scipy.stats import spearmanr
+
+_train_support = np.bincount(train_labels, minlength=n_classes)
+_train_sizes = _train_support.astype(int)
+_names = df_perclass["class_name"].values
+_ours_f1 = df_perclass["ours_f1_mean"].values
+_deltas = df_perclass["delta_f1"].values
+
+rho_f1, pval_f1 = spearmanr(_train_sizes, _ours_f1)
+rho_delta, pval_delta = spearmanr(_train_sizes, _deltas)
+
+print("Class imbalance vs. performance (80/20, n=100 runs)")
+print("=" * 55)
+print(f"  Absolute F1 vs class size:  rho = {rho_f1:+.3f}, p = {pval_f1:.3f}")
+print(f"  Delta F1 vs class size:     rho = {rho_delta:+.3f}, p = {pval_delta:.3f}")
+
+
+# In[13]:
+
+
+# Class imbalance scatter: absolute per-class F1 (80/20)
+_train_sizes = np.bincount(train_labels, minlength=n_classes).astype(int)
+_names = df_perclass["class_name"].values
+_ours_f1 = df_perclass["ours_f1_mean"].values
+_ours_sd = df_perclass["ours_f1_std"].values
+
+
+
+_label_offsets = {
+    "Octopus":         (0, -12),
+    "MarineDolphin":   (0, 13),
+    "Shrimp":          (10, 0),
+    "Squid":           (12, -10),
+    "SeaCucumber":     (12, -8),
+    "Crab":            (12, 8),
+    "Diver":           (12, 8),
+    "Flatworm":        (12, -7),
+    "Shark":           (12, -8),
+    "SeaSlug":         (12, -9),
+    "Jellyfish":       (12, 8),
+    "SeaUrchin":       (12, 8),
+    "Starfish":        (12, -8),
+    "Eel":             (12, 8),
+    "FishInGroups":    (12, 8),
+    "Turtle":          (12, -8),
+    "Rayfish":         (12, -8),
+    "SeaAnemone":      (12, -8),
+    "Coral":           (12, 8),
+    "Fish":            (12, 8),
+}
+
+_x_ticks = [20, 50, 100, 200, 500, 1000, 2000]
+
+fig, ax = plt.subplots(figsize=(12, 7))
+
+ax.errorbar(
+    _train_sizes, _ours_f1, yerr=_ours_sd,
+    fmt="none", ecolor="0.55", elinewidth=1,
+    capsize=2.5, zorder=2, alpha=0.45,
+)
+ax.scatter(
+    _train_sizes, _ours_f1,
+    s=60, c="steelblue", zorder=3, edgecolors="white",
+)
+
+ax.set_xscale("log")
+ax.set_xlim(18, 2700)
+
+_y_pad = 0.10 * ((_ours_f1 + _ours_sd).max() - (_ours_f1 - _ours_sd).min())
+ax.set_ylim(
+    max(0.0, (_ours_f1 - _ours_sd).min() - _y_pad),
+    min(1.01, (_ours_f1 + _ours_sd).max() + _y_pad),
+)
+
+ax.set_xticks(_x_ticks)
+ax.set_xticklabels([f"{x:,}" for x in _x_ticks])
+ax.minorticks_off()
+
+for i, name in enumerate(_names):
+    dx, dy = _label_offsets.get(name, (10, 5))
+    label = name#_display_names.get(name, name.capitalize())
+    ax.annotate(
+        label, (_train_sizes[i], _ours_f1[i]),
+        textcoords="offset points", xytext=(dx, dy),
+        fontsize=8, va="center", ha="left", annotation_clip=False,
+    )
+
+ax.text(
+    0.99, 0.02,
+    f"Spearman $\\rho$ = {rho_f1:+.2f}   n = {n_classes} classes",
+    transform=ax.transAxes, ha="right", va="bottom",
+    fontsize=10, color="0.25",
+)
+ax.set_xlabel("Official training-partition class size (log scale)", fontsize=12)
+ax.set_ylabel("Mean per-class F1 on the official test set", fontsize=12)
+ax.set_title(
+    "Per-class F1 by training class size (80/20, n=100 runs)",
+    loc="left", fontweight="bold", fontsize=13, pad=12,
+)
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.grid(True, which="major", linestyle="-", linewidth=0.8, alpha=0.3)
+ax.set_axisbelow(True)
+fig.tight_layout()
+fig.savefig(f"{FIGURES_DIR}/f1_vs_class_size.pdf", dpi=300, bbox_inches="tight")
+plt.show()
+print(f"Saved: {FIGURES_DIR}/f1_vs_class_size.pdf")
+
+
+# In[18]:
+
+
+# Class imbalance scatter: delta F1 vs ConvNeXt (80/20)
+_train_sizes = np.bincount(train_labels, minlength=n_classes).astype(int)
+_names = df_perclass["class_name"].values
+_deltas = df_perclass["delta_f1"].values
+_ours_sd = df_perclass["ours_f1_std"].values
+
+_label_offsets = {
+    "Octopus":         (10, 4),
+    "MarineDolphin":   (10, -6),
+    "Shrimp":          (10, 9),
+    "Diver":           (10, 9),
+    "Squid":           (10, -7),
+    "Flatworm":        (10, 5),
+    "Shark":           (10, -5),
+    "SeaCucumber":     (10, -3),
+    "SeaSlug":         (10, -6),
+    "SeaAnemone":      (10, -9),
+    "Crab":            (10, 5),
+    "Jellyfish":       (10, -5),
+    "SeaUrchin":       (10, 5),
+    "Starfish":        (10, -5),
+    "Turtle":          (10, 6),
+    "Rayfish":         (10, 6),
+    "Coral":           (10, 5),
+}
+
+_x_ticks = [20, 50, 100, 200, 500, 1000, 2000]
+
+fig, ax = plt.subplots(figsize=(12, 7))
+
+ax.errorbar(
+    _train_sizes, _deltas, yerr=_ours_sd,
+    fmt="none", ecolor="0.55", elinewidth=1,
+    capsize=2.5, zorder=2, alpha=0.45,
+)
+ax.scatter(
+    _train_sizes, _deltas,
+    s=60, c="steelblue", zorder=3, edgecolors="white",
+)
+
+ax.set_xscale("log")
+ax.set_xlim(_train_sizes.min() * 0.72, _train_sizes.max() * 1.50)
+
+_y_pad = 0.10 * ((_deltas + _ours_sd).max() - (_deltas - _ours_sd).min())
+ax.set_ylim((_deltas - _ours_sd).min() - _y_pad, (_deltas + _ours_sd).max() + _y_pad)
+
+ax.set_xticks(_x_ticks)
+ax.set_xticklabels([f"{x:,}" for x in _x_ticks])
+ax.minorticks_off()
+
+for i, name in enumerate(_names):
+    dx, dy = _label_offsets.get(name, (10, 0))
+    label = name#_display_names.get(name, name.capitalize())
+    ax.annotate(
+        label, (_train_sizes[i], _deltas[i]),
+        textcoords="offset points", xytext=(dx, dy),
+        fontsize=8, va="center", ha="left", annotation_clip=False,
+    )
+
+ax.axhline(0, color="black", linewidth=0.9, zorder=2)
+ax.text(
+    0.99, 0.02,
+    f"Spearman $\\rho$ = {rho_delta:+.2f}   n = {n_classes} classes",
+    transform=ax.transAxes, ha="right", va="bottom",
+    fontsize=10, color="0.25",
+)
+ax.set_xlabel("Official training-partition class size (log scale)", fontsize=12)
+ax.set_ylabel(
+    "Mean per-class \u0394F1 on the official test set\n"
+    "(ours \u2212 published ConvNeXt point estimate)",
+    fontsize=12,
+)
+ax.set_title(
+    "Per-class performance difference by training class size (80/20, n=100 runs)",
+    loc="left", fontweight="bold", fontsize=13, pad=12,
+)
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.grid(True, which="major", linestyle="-", linewidth=0.8, alpha=0.3)
+ax.set_axisbelow(True)
+fig.tight_layout()
+fig.savefig(f"{FIGURES_DIR}/delta_f1_vs_class_size.pdf", dpi=300, bbox_inches="tight")
+plt.show()
+print(f"Saved: {FIGURES_DIR}/delta_f1_vs_class_size.pdf")
+
+
+# # Confusion Matrix
+
+# In[19]:
 
 
 # Figure 5: Confusion matrix (mean counts, colored by proportion)
@@ -425,7 +659,7 @@ plt.show()
 print(f"Saved: {FIGURES_DIR}/confusion_matrix_cls.pdf")
 
 
-# In[12]:
+# In[21]:
 
 
 # ── Confusion analysis: base-rate-adjusted ──────────────────────────────────
@@ -472,8 +706,8 @@ for _, r in df_conf_rate.head(10).iterrows():
           f"{r['mean_count']:>7.1f} {r['n_true']:>7d}")
 
 # ── Focus: fish/coral/anemone/fishInGroups cluster ─────────────────────────
-focus = ["fish", "coral", "seaAnemone", "fishInGroups"]
-print("\n\nFocal cluster: fish / coral / seaAnemone / fishInGroups")
+focus = ["Fish", "Coral", "SeaAnemone", "FishInGroups"]
+print("\n\nFocal cluster: Fish / Coral / SeaAnemone / FishInGroups")
 print("=" * 75)
 print(f"{'True':<18s} {'Pred':<18s} {'Rate':>7s} {'Count':>7s}")
 for _, r in df_conf_rate.iterrows():
@@ -489,10 +723,10 @@ print(f"\nCluster accounts for {cluster_count:.1f} / {total_off_diag:.1f} "
       f"= {cluster_count / total_off_diag:.1%} of all confusions (raw count)")
 
 # ── Rank of fish→seaAnemone by rate vs by count ───────────────────────────
-for pair_name, t, p in [("fish→seaAnemone", "fish", "seaAnemone"),
-                         ("seaAnemone→fish", "seaAnemone", "fish"),
-                         ("fish→fishInGroups", "fish", "fishInGroups"),
-                         ("coral→seaAnemone", "coral", "seaAnemone")]:
+for pair_name, t, p in [("Fish→SeaAnemone", "Fish", "SeaAnemone"),
+                         ("SeaAnemone→Fish", "SeaAnemone", "Fish"),
+                         ("Fish→FishInGroups", "Fish", "FishInGroups"),
+                         ("Coral→SeaAnemone", "Coral", "SeaAnemone")]:
     rank_raw = df_conf_raw.reset_index(drop=True)
     rank_raw["rank"] = range(1, len(rank_raw) + 1)
     rank_rate = df_conf_rate.reset_index(drop=True)
@@ -506,7 +740,7 @@ for pair_name, t, p in [("fish→seaAnemone", "fish", "seaAnemone"),
 
 # # Weighted F1
 
-# In[13]:
+# In[22]:
 
 
 support = np.array([(labels_test_true == c).sum() for c in range(n_classes)])
@@ -539,9 +773,18 @@ if "test_preds" in getattr(full_refit, "files", []):
           f"  (Delta +{refit_weighted - convnext_weighted_f1:.3f})")
 
 
+# ### CIs
+
+# In[23]:
+
+
+ci_weighted = np.percentile(weighted_f1_80_20, [2.5, 97.5])
+print(f"  Weighted F1 95% CI 80/20: {ci_weighted[0]:.3f}--{ci_weighted[1]:.3f}")
+
+
 # ## Bootstrap uncertainty for 100% refit
 
-# In[14]:
+# In[24]:
 
 
 from sklearn.metrics import f1_score, accuracy_score
@@ -686,7 +929,7 @@ print(f"Saved: {RESULTS_DIR}/bootstrap_full_refit.npz")
 
 # # Budget summary
 
-# In[15]:
+# In[25]:
 
 
 # Table 3: Mean test-set performance across absolute label budgets
@@ -729,7 +972,7 @@ print(f"  {'100%':>6s}  F1 = {row_full['test_f1_mean']:.3f} +/- {row_full['test_
       f"  Acc = {row_full['test_acc_mean']:.3f} +/- {row_full['test_acc_std']:.3f}")
 
 
-# In[16]:
+# In[26]:
 
 
 # Per-budget: fraction of runs exceeding ConvNeXt
@@ -740,7 +983,7 @@ for budget in BUDGETS:
     print(f"  {budget:>3d}/cls: {frac:.0%} of runs exceed ConvNeXt")
 
 
-# In[17]:
+# In[27]:
 
 
 # Figure 3: Label efficiency curve
@@ -776,7 +1019,7 @@ print(f"Saved: {FIGURES_DIR}/f1_vs_budget_cls.pdf")
 
 # ## per class budget
 
-# In[18]:
+# In[28]:
 
 
 import numpy as np
@@ -822,7 +1065,7 @@ for cls in range(n_classes):
 
 # # Appendix
 
-# In[19]:
+# In[29]:
 
 
 combined_emb_patch = np.load(os.path.join(RESULTS_DIR, "embeddings_patch_mean.npy"))
@@ -859,7 +1102,7 @@ print(f"Saved: {FIGURES_DIR}/tsne_patchmean.pdf")
 
 # # save to CSV
 
-# In[ ]:
+# In[30]:
 
 
 # Export all manuscript-relevant AQUA20 outcomes to one tidy CSV
@@ -1316,7 +1559,7 @@ print(OUTPUT_CSV)
 display(results_export.head(20))
 
 
-# In[ ]:
+# In[31]:
 
 
 get_ipython().system('jupyter nbconvert --to script 04_analysis.ipynb')
@@ -1324,6 +1567,10 @@ get_ipython().system('jupyter nbconvert --to script 04_analysis.ipynb')
 
 # In[ ]:
 
+
+
+
+# In[ ]:
 
 
 
