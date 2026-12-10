@@ -21,6 +21,25 @@ sns.set_theme(style="whitegrid")
 # In[2]:
 
 
+# Print relative instead of absolute paths throughout the notebook
+import builtins
+
+_original_print = builtins.print
+root = os.getcwd()
+
+def relative_print(*args, **kwargs):
+    args = tuple(
+        arg.replace(root, ".") if isinstance(arg, str) else arg
+        for arg in args
+    )
+    _original_print(*args, **kwargs)
+
+builtins.print = relative_print
+
+
+# In[3]:
+
+
 from pathlib import Path
 import os
 import numpy as np
@@ -30,6 +49,11 @@ from datasets import load_from_disk
 
 load_dotenv()
 
+
+# -----------------------------
+# Model
+# -----------------------------
+DINO_MODEL_NAME = "dino_v2"  # "dino_v3" 
 
 # -----------------------------
 # Resolution
@@ -47,7 +71,7 @@ EXP_PATH = Path(os.getenv(
     PROJECT_PATH / f"{IMAGE_SIZE}_label_efficient_classification",
 ))
 
-CACHE_DIR = EXP_PATH / "cache" / "embeddings_npy"
+CACHE_DIR = EXP_PATH / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy"
 
 DATASET_PATH = Path(os.getenv(
     "DATASET_PATH",
@@ -58,7 +82,7 @@ DATASET_PATH = Path(os.getenv(
 # -----------------------------
 # Analysis-specific settings
 # -----------------------------
-RESULTS_DIR = EXP_PATH / "results" / "100_runs_cls_only"
+RESULTS_DIR = EXP_PATH / f"{DINO_MODEL_NAME}_results" / "100_runs_cls_only"
 
 FIGURES_DIR = RESULTS_DIR / "figures"
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
@@ -172,10 +196,10 @@ print(f"CLS embedding dim: {combined_emb_raw.shape[1]}")
 
 # # TSNE
 
-# In[3]:
+# In[4]:
 
 
-# Figure 2: t-SNE projection of frozen DINOv3 embeddings
+# Figure 2: t-SNE projection of frozen DINO embeddings
 print("Computing t-SNE (this may take a moment)...")
 tsne = TSNE(n_components=2, random_state=42, init="pca", learning_rate="auto")
 emb_2d = tsne.fit_transform(combined_emb_raw)
@@ -201,7 +225,7 @@ print(f"Saved: {FIGURES_DIR}/tsne_cls.pdf")
 
 # # Define convnext Benchmark
 
-# In[4]:
+# In[5]:
 
 
 convnext_f1 = {
@@ -236,7 +260,7 @@ print(f"ConvNeXt macro F1: {CONVNEXT_MACRO_F1:.4f}")
 print(f"ConvNeXt accuracy: {CONVNEXT_ACC:.4f}")
 
 
-# In[5]:
+# In[6]:
 
 
 # Table 2: HP search over C with balanced class weights (n=10, 80/20 split)
@@ -260,7 +284,7 @@ for C, row in hp_summary.iterrows():
 
 # # 100%
 
-# In[6]:
+# In[7]:
 
 
 # 100% refit: headline numbers (Section 5.1)
@@ -279,17 +303,11 @@ print(f"\n  Delta F1:      +{full_f1_mean - CONVNEXT_MACRO_F1:.3f}")
 print(f"  Delta Acc:     +{full_acc_mean - CONVNEXT_ACC:.3f}")
 
 
-# In[ ]:
-
-
-
-
-
 # # 80/20
 
 # ## overall
 
-# In[7]:
+# In[8]:
 
 
 # 80/20 split: headline numbers (Section 5.1)
@@ -313,7 +331,7 @@ print(f"  Delta Acc:     +{split_acc_mean - CONVNEXT_ACC:.3f}")
 
 # ### CIs
 
-# In[8]:
+# In[9]:
 
 
 ci_f1 = np.percentile(split_80_20["test_f1"], [2.5, 97.5])
@@ -325,7 +343,7 @@ print(f"  Macro F1 95% CI:  {ci_f1[0]:.3f}--{ci_f1[1]:.3f}")
 print(f"  Accuracy 95% CI:  {ci_acc[0]:.3f}--{ci_acc[1]:.3f}")
 
 
-# In[9]:
+# In[10]:
 
 
 # Fraction of runs exceeding ConvNeXt macro F1
@@ -337,7 +355,7 @@ print(f"  Runs exceeding ConvNeXt F1: {n_above}/{len(split_80_20['test_f1'])} "
 
 # ## per class
 
-# In[10]:
+# In[11]:
 
 
 # Compute per-class F1 from 80/20 predictions
@@ -391,7 +409,7 @@ n_wins = (df_perclass["delta_f1"] > 0).sum()
 print(f"\nClasses beating ConvNeXt: {n_wins}/{n_classes}")
 
 
-# In[11]:
+# In[12]:
 
 
 df_delta = df_perclass.sort_values("delta_f1", ascending=True).copy()
@@ -424,7 +442,7 @@ plt.show()
 
 # ### Class imbalance correlation and visualisation
 
-# In[12]:
+# In[13]:
 
 
 # Class imbalance: Spearman correlation (80/20, n=100 runs)
@@ -445,7 +463,7 @@ print(f"  Absolute F1 vs class size:  rho = {rho_f1:+.3f}, p = {pval_f1:.3f}")
 print(f"  Delta F1 vs class size:     rho = {rho_delta:+.3f}, p = {pval_delta:.3f}")
 
 
-# In[13]:
+# In[14]:
 
 
 # Class imbalance scatter: absolute per-class F1 (80/20)
@@ -537,7 +555,7 @@ plt.show()
 print(f"Saved: {FIGURES_DIR}/f1_vs_class_size.pdf")
 
 
-# In[18]:
+# In[15]:
 
 
 # Class imbalance scatter: delta F1 vs ConvNeXt (80/20)
@@ -545,6 +563,7 @@ _train_sizes = np.bincount(train_labels, minlength=n_classes).astype(int)
 _names = df_perclass["class_name"].values
 _deltas = df_perclass["delta_f1"].values
 _ours_sd = df_perclass["ours_f1_std"].values
+
 
 _label_offsets = {
     "Octopus":         (10, 4),
@@ -628,7 +647,7 @@ print(f"Saved: {FIGURES_DIR}/delta_f1_vs_class_size.pdf")
 
 # # Confusion Matrix
 
-# In[19]:
+# In[16]:
 
 
 # Figure 5: Confusion matrix (mean counts, colored by proportion)
@@ -659,7 +678,7 @@ plt.show()
 print(f"Saved: {FIGURES_DIR}/confusion_matrix_cls.pdf")
 
 
-# In[21]:
+# In[17]:
 
 
 # ── Confusion analysis: base-rate-adjusted ──────────────────────────────────
@@ -740,7 +759,7 @@ for pair_name, t, p in [("Fish→SeaAnemone", "Fish", "SeaAnemone"),
 
 # # Weighted F1
 
-# In[22]:
+# In[18]:
 
 
 support = np.array([(labels_test_true == c).sum() for c in range(n_classes)])
@@ -775,7 +794,7 @@ if "test_preds" in getattr(full_refit, "files", []):
 
 # ### CIs
 
-# In[23]:
+# In[19]:
 
 
 ci_weighted = np.percentile(weighted_f1_80_20, [2.5, 97.5])
@@ -784,7 +803,7 @@ print(f"  Weighted F1 95% CI 80/20: {ci_weighted[0]:.3f}--{ci_weighted[1]:.3f}")
 
 # ## Bootstrap uncertainty for 100% refit
 
-# In[24]:
+# In[20]:
 
 
 from sklearn.metrics import f1_score, accuracy_score
@@ -929,7 +948,7 @@ print(f"Saved: {RESULTS_DIR}/bootstrap_full_refit.npz")
 
 # # Budget summary
 
-# In[25]:
+# In[21]:
 
 
 # Table 3: Mean test-set performance across absolute label budgets
@@ -972,7 +991,7 @@ print(f"  {'100%':>6s}  F1 = {row_full['test_f1_mean']:.3f} +/- {row_full['test_
       f"  Acc = {row_full['test_acc_mean']:.3f} +/- {row_full['test_acc_std']:.3f}")
 
 
-# In[26]:
+# In[22]:
 
 
 # Per-budget: fraction of runs exceeding ConvNeXt
@@ -983,10 +1002,11 @@ for budget in BUDGETS:
     print(f"  {budget:>3d}/cls: {frac:.0%} of runs exceed ConvNeXt")
 
 
-# In[27]:
+# In[23]:
 
 
 # Figure 3: Label efficiency curve
+model_name = DINO_MODEL_NAME.split("_")[0].upper() + DINO_MODEL_NAME.split("_")[1]
 budget_agg = df_budgets.groupby("budget_per_class").agg(
     f1_mean=("test_f1_macro", "mean"),
     f1_std=("test_f1_macro", "std"),
@@ -998,12 +1018,12 @@ stds = budget_agg["f1_std"].values
 fig, ax = plt.subplots(figsize=(8, 5))
 ax.fill_between(BUDGETS, means - stds, means + stds, alpha=0.2, color="steelblue")
 ax.plot(BUDGETS, means, "o-", color="steelblue", linewidth=2, markersize=6,
-        label="Frozen DINOv3 CLS + Logistic Regression")
+        label=f"Frozen {model_name} CLS + Logistic Regression")
 ax.axhline(CONVNEXT_MACRO_F1, ls="--", color="crimson", linewidth=1.5,
            label=f"ConvNeXt fully supervised ({CONVNEXT_MACRO_F1:.3f})")
 ax.set_xlabel("Labeled examples per class", fontsize=12)
 ax.set_ylabel("Test Macro F1", fontsize=12)
-ax.set_title("Label Efficiency: Frozen DINOv3 CLS + LR vs. Fully Supervised ConvNeXt",
+ax.set_title(f"Label Efficiency: Frozen {model_name} CLS + LR vs. Fully Supervised ConvNeXt",
              fontweight="bold", fontsize=13)
 ax.set_xscale("log")
 ax.set_xticks(BUDGETS)
@@ -1019,7 +1039,7 @@ print(f"Saved: {FIGURES_DIR}/f1_vs_budget_cls.pdf")
 
 # ## per class budget
 
-# In[28]:
+# In[24]:
 
 
 import numpy as np
@@ -1057,15 +1077,9 @@ for cls in range(n_classes):
     print(line)
 
 
-# In[ ]:
-
-
-
-
-
 # # Appendix
 
-# In[29]:
+# In[ ]:
 
 
 combined_emb_patch = np.load(os.path.join(RESULTS_DIR, "embeddings_patch_mean.npy"))
@@ -1094,15 +1108,9 @@ plt.show()
 print(f"Saved: {FIGURES_DIR}/tsne_patchmean.pdf")
 
 
-# In[ ]:
-
-
-
-
-
 # # save to CSV
 
-# In[30]:
+# In[ ]:
 
 
 # Export all manuscript-relevant AQUA20 outcomes to one tidy CSV
@@ -1559,7 +1567,7 @@ print(OUTPUT_CSV)
 display(results_export.head(20))
 
 
-# In[31]:
+# In[ ]:
 
 
 get_ipython().system('jupyter nbconvert --to script 04_analysis.ipynb')
@@ -1567,10 +1575,6 @@ get_ipython().system('jupyter nbconvert --to script 04_analysis.ipynb')
 
 # In[ ]:
 
-
-
-
-# In[ ]:
 
 
 

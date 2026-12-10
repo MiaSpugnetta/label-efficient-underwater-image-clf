@@ -31,6 +31,25 @@ warnings.filterwarnings(
 # In[3]:
 
 
+# Print relative instead of absolute paths throughout the notebook
+import builtins
+
+_original_print = builtins.print
+root = os.getcwd()
+
+def relative_print(*args, **kwargs):
+    args = tuple(
+        arg.replace(root, ".") if isinstance(arg, str) else arg
+        for arg in args
+    )
+    _original_print(*args, **kwargs)
+
+builtins.print = relative_print
+
+
+# In[4]:
+
+
 from pathlib import Path
 import os
 from datetime import datetime
@@ -42,6 +61,8 @@ load_dotenv()
 # -----------------------------
 # Experiment settings
 # -----------------------------
+DINO_MODEL_NAME = "dino_v2"  # "dino_v3"
+
 IMAGE_SIZE = 384 #512 #384 #224 
 
 RANDOM_SEED = 42
@@ -68,7 +89,7 @@ DATASET_PATH = Path(os.getenv(
     PROJECT_PATH / "label_efficient_classification" / "data" / "local_aqua20_data",
 ))
 
-CACHE_DIR = EXP_PATH / "cache" / "embeddings_npy"
+CACHE_DIR = EXP_PATH / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy"
 
 
 # -----------------------------
@@ -91,7 +112,7 @@ LR_TOL = 1e-8
 # -----------------------------
 _date_str = datetime.now().strftime("%Y%m%d")
 
-RESULTS_DIR = EXP_PATH / "results" / f"{N_RUNS}_runs_cls_only"
+RESULTS_DIR = EXP_PATH / f"{DINO_MODEL_NAME}_results" / f"{N_RUNS}_runs_cls_only"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 print(f"Resolution: {IMAGE_SIZE} × {IMAGE_SIZE}")
@@ -101,7 +122,7 @@ print(f"Dataset:    {DATASET_PATH}")
 print(f"Outcomes:   {EXP_PATH}")
 
 
-# In[4]:
+# In[5]:
 
 
 full_ds = load_from_disk(DATASET_PATH)
@@ -139,7 +160,7 @@ class_names_map = {i: CLASS_NAMES[eligible_classes[i]] for i in range(n_classes)
 print(f"Train: {n_train}  Test: {n_test}  Classes: {n_classes}")
 
 
-# In[5]:
+# In[6]:
 
 
 def create_fractional_split(train_labels, n_combined, val_frac, seed_int):
@@ -188,7 +209,7 @@ def create_absolute_split(train_labels, n_combined, target_seeds, seed_int):
     return seed_mask
 
 
-# In[6]:
+# In[7]:
 
 
 def _l2_normalize(x, axis=-1, eps=1e-12):
@@ -215,7 +236,7 @@ print(f"CLS embedding dim: {combined_emb_raw.shape[1]}")
 
 # # Hyperparameter search 
 
-# In[7]:
+# In[8]:
 
 
 VAL_FRAC_HYPER = 0.2
@@ -285,7 +306,7 @@ print(f"Saved: {RESULTS_DIR}/hp_search.npz")
 
 # # full validation run with 80/20 train/val split
 
-# In[8]:
+# In[9]:
 
 
 VAL_FRAC = 0.2
@@ -339,7 +360,7 @@ print(f"Saved: {RESULTS_DIR}/split_80_20.npz")
 
 # # Full 100% refit on hyperparam validated parameters
 
-# In[9]:
+# In[10]:
 
 
 VAL_FRAC_FULL = 0.0
@@ -387,7 +408,7 @@ print(f"Saved: {RESULTS_DIR}/full_refit.npz")
 
 # # Absolute budget test run
 
-# In[10]:
+# In[11]:
 
 
 budget_rows = []
@@ -449,7 +470,7 @@ print(f"Saved: {RESULTS_DIR}/budgets.npz")
 # 
 # ## sensitivity analysis for C=10 on absolute budget
 
-# In[11]:
+# In[12]:
 
 
 C_SENSITIVITY = 10.0

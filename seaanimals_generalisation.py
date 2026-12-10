@@ -31,6 +31,25 @@ sns.set_theme(style="whitegrid")
 # In[2]:
 
 
+# Print relative instead of absolute paths throughout the notebook
+import builtins
+
+_original_print = builtins.print
+root = os.getcwd()
+
+def relative_print(*args, **kwargs):
+    args = tuple(
+        arg.replace(root, ".") if isinstance(arg, str) else arg
+        for arg in args
+    )
+    _original_print(*args, **kwargs)
+
+builtins.print = relative_print
+
+
+# In[3]:
+
+
 # Note: This suppresses warnings about having fewer features than test samples. 
 # Given that this is expected in our absolute budget situation, it should be alright to do so.
 import warnings
@@ -50,7 +69,7 @@ os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["VECLIB_MAXIMUM_THREADS"] = "1"  # macOS Accelerate
 
 
-# In[3]:
+# In[4]:
 
 
 from pathlib import Path
@@ -60,7 +79,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DINO_MODEL_NAME = "facebook/dinov3-vitb16-pretrain-lvd1689m"
+
+DINO_MODEL = "facebook/dinov2-with-registers-base"  # "facebook/dinov3-vitb16-pretrain-lvd1689m"
+DINO_MODEL_NAME = "dino_v2"  # "dino_v3"
 
 
 IMAGE_SIZE = 384 #512 #384 #224
@@ -109,7 +130,7 @@ EXP_PATH = Path(os.getenv(
         PROJECT_PATH / f"{IMAGE_SIZE}_label_efficient_classification",
 ))
 
-CACHE_DIR = EXP_PATH / "cache" / "embeddings_npy_seaanimals"
+CACHE_DIR = EXP_PATH / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy_seaanimals"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 KAGGLE_DATASET = os.getenv("KAGGLE_DATASET", "vencerlanz09/sea-animals-image-dataste")
@@ -121,10 +142,10 @@ DATASET_PATH = Path(os.getenv(
 
 MODEL_PATH = Path(os.getenv(
     "MODEL_PATH",
-    PROJECT_PATH / "model" / "dino_v3_weights"
+    PROJECT_PATH / "model" / f"{DINO_MODEL_NAME}_weights"
 ))
 
-RESULTS_DIR = EXP_PATH / "results" / f"seaanimals_{N_RUNS}_runs_cls_only"
+RESULTS_DIR = EXP_PATH / f"{DINO_MODEL_NAME}_results" / f"seaanimals_{N_RUNS}_runs_cls_only"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 if torch.cuda.is_available():
@@ -143,15 +164,15 @@ print(f"Cache:   {CACHE_DIR}")
 print(f"Results: {RESULTS_DIR}")
 
 
-# In[4]:
+# In[5]:
 
 
 if os.path.isdir(MODEL_PATH):
-    print(f"Loading DINOv3 from local: {MODEL_PATH}")
+    print(f"Loading {DINO_MODEL_NAME.upper()} from local: {MODEL_PATH}")
     source = MODEL_PATH
 else:
-    print(f"Loading DINOv3 from Hub: {DINO_MODEL_NAME}")
-    source = DINO_MODEL_NAME
+    print(f"Loading {DINO_MODEL_NAME.upper()} from Hub: {DINO_MODEL}")
+    source = DINO_MODEL
 
 processor = AutoImageProcessor.from_pretrained(source)
 model = AutoModel.from_pretrained(source, torch_dtype=TORCH_DTYPE).to(DEVICE).eval()
@@ -162,12 +183,18 @@ if not os.path.isdir(MODEL_PATH):
     model.save_pretrained(MODEL_PATH)
     processor.save_pretrained(MODEL_PATH)
 
-n_layers = len(model.layer)
-print(f"DINOv3 ready: {n_layers} encoder layers on {DEVICE}")
+
+if DINO_MODEL_NAME == "dino_v2":
+    n_layers = len(model.encoder.layer)
+else:
+    n_layers = len(model.layer)
+
+
+print(f"{DINO_MODEL_NAME.upper()} ready: {n_layers} encoder layers on {DEVICE}")
 assert n_layers == 12, f"Expected 12 for ViT-B, got {n_layers}"
 
 
-# In[5]:
+# In[6]:
 
 
 # ---------------------------------------------------------------------------
@@ -223,7 +250,7 @@ print(class_folders)
 
 # # Dedup
 
-# In[6]:
+# In[7]:
 
 
 # ---------------------------------------------------------------------------
@@ -415,7 +442,7 @@ print(f"  manifest               : {RESULTS_DIR}/dedup_manifest.csv")
 
 # # Re-build dataset
 
-# In[7]:
+# In[8]:
 
 
 # ---------------------------------------------------------------------------
@@ -469,12 +496,12 @@ with open(os.path.join(CACHE_DIR, "class_names.json"), "w") as f:
     json.dump(CLASS_NAMES, f, indent=2)
 
 
-# In[8]:
+# In[9]:
 
 
 def get_embeddings(images, processor, model, device, batch_size=16, verbose=True):
     """
-    Extract CLS token and patch-mean pooled embeddings from frozen DINOv3.
+    Extract CLS token and patch-mean pooled embeddings from frozen DINO model.
     Pools each batch on the fly to avoid accumulating raw patch tokens.
 
     Returns dict with:
@@ -524,7 +551,7 @@ def get_embeddings(images, processor, model, device, batch_size=16, verbose=True
     }
 
 
-# In[9]:
+# In[10]:
 
 
 man = pd.read_csv(Path(RESULTS_DIR) / "dedup_manifest.csv")
@@ -577,7 +604,7 @@ else:
 print(f"train {n_train} / test {n_test} / classes {len(CLASS_NAMES)}")
 
 
-# In[10]:
+# In[11]:
 
 
 train_cache = os.path.join(CACHE_DIR, "seaanimals_train_embeddings.npz")
@@ -608,7 +635,7 @@ print(f"  cls_tokens: {train_emb['cls_tokens'].shape}")
 print(f"  patch_mean: {train_emb['patch_mean'].shape}")
 
 
-# In[11]:
+# In[12]:
 
 
 test_cache = os.path.join(CACHE_DIR, "seaanimals_test_embeddings.npz")
@@ -639,7 +666,7 @@ print(f"  cls_tokens: {test_emb['cls_tokens'].shape}")
 print(f"  patch_mean: {test_emb['patch_mean'].shape}")
 
 
-# In[12]:
+# In[13]:
 
 
 # ---------------------------------------------------------------------------
@@ -708,7 +735,7 @@ _show_sample_grid(
 print(f"Saved sample grids to {GRID_DIR}")
 
 
-# In[13]:
+# In[14]:
 
 
 def _l2_normalize(x, axis=-1, eps=1e-12):
@@ -762,7 +789,7 @@ def create_absolute_split(train_labels, n_combined, target_seeds, seed_int):
     return seed_mask
 
 
-# In[14]:
+# In[15]:
 
 
 _tr = np.load(train_cache); _te = np.load(test_cache)
@@ -772,7 +799,7 @@ print("cache train:", _tr["labels"].shape[0], "labels |", _tr["cls_tokens"].shap
 print("cache test :", _te["labels"].shape[0], "labels |", _te["cls_tokens"].shape[0], "emb")
 
 
-# In[15]:
+# In[16]:
 
 
 # Rebuild labels/combined arrays from the cache (identical layout to AQUA20).
@@ -809,7 +836,7 @@ print(f"CLS embedding dim: {combined_emb_raw.shape[1]}")
 
 # ## Hyperparameter search
 
-# In[16]:
+# In[17]:
 
 
 # ---------------------------------------------------------------------------
@@ -844,7 +871,7 @@ print("=" * 50)
 print(f"  Dummy (prior)  macro F1 = {dummy_f1:.3f}   accuracy = {dummy_acc:.3f}")
 
 
-# In[17]:
+# In[18]:
 
 
 VAL_FRAC_HYPER = 0.2
@@ -907,7 +934,7 @@ print(f"Saved: {RESULTS_DIR}/hp_search.npz")
 
 # ## full validation run with 80/20 train/val split
 
-# In[18]:
+# In[19]:
 
 
 VAL_FRAC = 0.2
@@ -961,7 +988,7 @@ print(f"Saved: {RESULTS_DIR}/split_80_20.npz")
 
 # ## Full 100% refit on hyperparam validated parameters
 
-# In[19]:
+# In[20]:
 
 
 VAL_FRAC_FULL = 0.0
@@ -1009,7 +1036,7 @@ print(f"Saved: {RESULTS_DIR}/full_refit.npz")
 
 # ## Absolute budget test run
 
-# In[20]:
+# In[21]:
 
 
 budget_rows = []
@@ -1069,7 +1096,7 @@ print(f"Saved: {RESULTS_DIR}/budgets.npz")
 
 #  ## sensitivity analysis for C=10 on absolute budget
 
-# In[21]:
+# In[22]:
 
 
 C_SENSITIVITY = 10.0
@@ -1142,7 +1169,7 @@ print(f"Saved: {RESULTS_DIR}/sensitivity_C10.csv")
 
 # ## Ablation 2: Patch Mean
 
-# In[22]:
+# In[23]:
 
 
 patch_train = train_emb["patch_mean"].astype(np.float32)
@@ -1242,7 +1269,7 @@ print(f"Saved: {RESULTS_DIR}/patch_mean_ablation.npz")
 
 # ## t-SNE
 
-# In[23]:
+# In[24]:
 
 
 print("Computing t-SNE (this may take a moment)...")
@@ -1269,7 +1296,7 @@ print(f"Saved: {RESULTS_DIR}/tsne_cls.pdf")
 
 # ## Headline numbers
 
-# In[24]:
+# In[25]:
 
 
 hp_summary = (
@@ -1297,7 +1324,7 @@ print(f"  Test accuracy:  {df_80_20['test_accuracy'].mean():.3f} +/- {df_80_20['
 
 # ## Per class
 
-# In[25]:
+# In[26]:
 
 
 test_preds_80_20 = split_80_20_preds
@@ -1337,7 +1364,7 @@ print(f"\n  {'Macro avg.':<16s}      {df_perclass['ours_f1_mean'].mean():.3f} "
 df_perclass.to_csv(f"{RESULTS_DIR}/perclass_80_20.csv", index=False)
 
 
-# In[26]:
+# In[27]:
 
 
 df_sorted = df_perclass.sort_values("ours_f1_mean", ascending=True).copy()
@@ -1348,7 +1375,8 @@ ax.barh(
     xerr=df_sorted["ours_f1_std"], color="steelblue",
     edgecolor="white", capsize=3, error_kw={"ecolor": "0.3", "linewidth": 1}
 )
-ax.set_xlabel("Test F1 (Frozen DINOv3 CLS + Logistic Regression)", fontsize=12)
+model_name = DINO_MODEL_NAME.split("_")[0].upper() + DINO_MODEL_NAME.split("_")[1]
+ax.set_xlabel(f"Test F1 (Frozen {model_name} CLS + Logistic Regression)", fontsize=12)
 ax.set_title("Per-Class F1 at 80/20 (with \u00b11 SD Error Bars)", fontweight="bold", fontsize=13)
 ax.set_xlim(0, 1.0)
 ax.xaxis.grid(True, linestyle="--", alpha=0.6)
@@ -1360,7 +1388,7 @@ fig.savefig(f"{RESULTS_DIR}/f1_per_class_cls.pdf", dpi=300)
 plt.show()
 
 
-# In[27]:
+# In[28]:
 
 
 cm_sum = np.zeros((n_classes, n_classes), dtype=float)
@@ -1389,7 +1417,7 @@ print(f"Saved: {RESULTS_DIR}/confusion_matrix_cls.pdf")
 
 # ## Budget summary + label-efficiency curve
 
-# In[28]:
+# In[29]:
 
 
 budget_summary = (
@@ -1420,8 +1448,10 @@ print(f"  {'80/20':>6s}  F1 = {row_80_20['test_f1_mean']:.3f} +/- {row_80_20['te
 print(f"  {'100%':>6s}  F1 = {row_full['test_f1_mean']:.3f} +/- {row_full['test_f1_std']:.3f}")
 
 
-# In[29]:
+# In[30]:
 
+
+model_name = DINO_MODEL_NAME.split("_")[0].upper() + DINO_MODEL_NAME.split("_")[1]
 
 budget_agg = df_budgets.groupby("budget_per_class").agg(
     f1_mean=("test_f1_macro", "mean"),
@@ -1434,12 +1464,12 @@ stds = budget_agg["f1_std"].values
 fig, ax = plt.subplots(figsize=(8, 5))
 ax.fill_between(BUDGETS, means - stds, means + stds, alpha=0.2, color="steelblue")
 ax.plot(BUDGETS, means, "o-", color="steelblue", linewidth=2, markersize=6,
-        label="Frozen DINOv3 CLS + Logistic Regression")
+        label=f"Frozen {model_name} CLS + Logistic Regression")
 ax.axhline(row_full["test_f1_mean"], ls="--", color="0.4", linewidth=1.2,
            label=f"100% train refit ({row_full['test_f1_mean']:.3f})")
 ax.set_xlabel("Labeled examples per class", fontsize=12)
 ax.set_ylabel("Test Macro F1", fontsize=12)
-ax.set_title("Label Efficiency: Frozen DINOv3 CLS + LR (Sea Animals)", fontweight="bold", fontsize=13)
+ax.set_title(f"Label Efficiency: Frozen {model_name} CLS + LR (Sea Animals)", fontweight="bold", fontsize=13)
 ax.set_xscale("log")
 ax.set_xticks(BUDGETS)
 ax.set_xticklabels(BUDGETS)
@@ -1452,7 +1482,7 @@ plt.show()
 print(f"Saved: {RESULTS_DIR}/sea_ainmals_f1_vs_budget_cls.pdf")
 
 
-# In[ ]:
+# In[31]:
 
 
 print("Per-class F1 (mean ± std, n=100) across absolute label budgets")

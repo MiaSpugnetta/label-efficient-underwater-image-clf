@@ -17,6 +17,25 @@ from transformers import AutoImageProcessor, AutoModel
 # In[2]:
 
 
+# Print relative instead of absolute paths throughout the notebook
+import builtins
+
+_original_print = builtins.print
+root = os.getcwd()
+
+def relative_print(*args, **kwargs):
+    args = tuple(
+        arg.replace(root, ".") if isinstance(arg, str) else arg
+        for arg in args
+    )
+    _original_print(*args, **kwargs)
+
+builtins.print = relative_print
+
+
+# In[3]:
+
+
 from pathlib import Path
 import os
 import torch
@@ -28,7 +47,8 @@ load_dotenv()
 # ------------------------------------------------------------
 # Experiment configuration
 # ------------------------------------------------------------
-DINO_MODEL_NAME = "facebook/dinov3-vitb16-pretrain-lvd1689m"
+DINO_MODEL = "facebook/dinov2-with-registers-base"  # "facebook/dinov3-vitb16-pretrain-lvd1689m"
+DINO_MODEL_NAME = "dino_v2"  # "dino_v3"
 
 IMAGE_SIZE = 384  #512 #384 #224
 BATCH_SIZE = 4
@@ -48,12 +68,12 @@ DATASET_PATH = Path(os.getenv(
 
 MODEL_PATH = Path(os.getenv(
     "MODEL_PATH",
-    PROJECT_PATH / "label_efficient_classification" / "model" / "dino_v3_weights",
+    PROJECT_PATH / "label_efficient_classification" / "model" / f"{DINO_MODEL_NAME}_weights",
 ))
 
 # Resolution-specific outputs
-CACHE_DIR = EXPERIMENT_ROOT / "cache" / "embeddings_npy"
-RESULTS_DIR = EXPERIMENT_ROOT / "results"
+CACHE_DIR = EXPERIMENT_ROOT / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy"
+RESULTS_DIR = EXPERIMENT_ROOT / f"{DINO_MODEL_NAME}_results"
 
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -80,15 +100,15 @@ print(f"Cache:      {CACHE_DIR}")
 print(f"Results:    {RESULTS_DIR}")
 
 
-# In[3]:
+# In[4]:
 
 
 if os.path.isdir(MODEL_PATH):
-    print(f"Loading DINOv3 from local: {MODEL_PATH}")
+    print(f"Loading {DINO_MODEL_NAME.upper()} from local: {MODEL_PATH}")
     source = MODEL_PATH
 else:
-    print(f"Loading DINOv3 from Hub: {DINO_MODEL_NAME}")
-    source = DINO_MODEL_NAME
+    print(f"Loading {DINO_MODEL_NAME.upper()} from Hub: {DINO_MODEL}")
+    source = DINO_MODEL
 
 processor = AutoImageProcessor.from_pretrained(source)
 model = AutoModel.from_pretrained(source, torch_dtype=TORCH_DTYPE).to(DEVICE).eval()
@@ -99,18 +119,24 @@ if not os.path.isdir(MODEL_PATH):
     model.save_pretrained(MODEL_PATH)
     processor.save_pretrained(MODEL_PATH)
 
-n_layers = len(model.layer)
-print(f"DINOv3 ready: {n_layers} encoder layers on {DEVICE}")
+
+if DINO_MODEL_NAME == "dino_v2":
+    n_layers = len(model.encoder.layer)
+else:
+    n_layers = len(model.layer)
+
+
+print(f"{DINO_MODEL_NAME.upper()} ready: {n_layers} encoder layers on {DEVICE}")
 assert n_layers == 12, f"Expected 12 for ViT-B, got {n_layers}"
 
 
-# In[4]:
+# In[5]:
 
 
 model.eval()
 
 
-# In[5]:
+# In[6]:
 
 
 if os.path.exists(DATASET_PATH):
@@ -144,7 +170,7 @@ print(f"Test:  {n_test} images")
 print(f"Classes: {CLASS_NAMES}")
 
 
-# In[6]:
+# In[7]:
 
 
 # ---------------------------------------------------------------------------
@@ -215,12 +241,12 @@ print(f"Saved: {GRID_DIR}/sample_grid_train.png")
 print(f"Saved: {GRID_DIR}/sample_grid_test.png")
 
 
-# In[7]:
+# In[8]:
 
 
 def get_embeddings(images, processor, model, device, batch_size=16, verbose=True):
     """
-    Extract CLS token and patch-mean pooled embeddings from frozen DINOv3.
+    Extract CLS token and patch-mean pooled embeddings from frozen DINO model.
     Pools each batch on the fly to avoid accumulating raw patch tokens.
 
     Returns dict with:
@@ -270,7 +296,7 @@ def get_embeddings(images, processor, model, device, batch_size=16, verbose=True
     }
 
 
-# In[8]:
+# In[9]:
 
 
 import gc
@@ -300,7 +326,7 @@ print(f"  cls_tokens: {train_emb['cls_tokens'].shape}")
 print(f"  patch_mean: {train_emb['patch_mean'].shape}")
 
 
-# In[9]:
+# In[ ]:
 
 
 test_cache = os.path.join(CACHE_DIR, f"{IMAGE_SIZE}_official_test_embeddings.npz")
@@ -328,7 +354,7 @@ print(f"  cls_tokens: {test_emb['cls_tokens'].shape}")
 print(f"  patch_mean: {test_emb['patch_mean'].shape}")
 
 
-# In[10]:
+# In[ ]:
 
 
 # ---------------------------------------------------------------------------
@@ -362,7 +388,7 @@ else:
     accelerator_name = platform.processor() or "CPU"
 
 reproducibility_metadata = {
-    "model_name": DINO_MODEL_NAME,
+    "model_name": DINO_MODEL,
     "model_source": str(source),
     "model_commit_hash": getattr(model.config, "_commit_hash", None),
     "processor_commit_hash": getattr(processor, "_commit_hash", None),
@@ -387,6 +413,17 @@ reproducibility_metadata = {
     "tsne_seed": 42,
 }
 
+def make_paths_relative(obj):
+    if isinstance(obj, dict):
+        return {k: make_paths_relative(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [make_paths_relative(v) for v in obj]
+    elif isinstance(obj, str):
+        return obj.replace(str(PROJECT_PATH), ".")
+    return obj
+
+reproducibility_metadata = make_paths_relative(reproducibility_metadata)
+
 metadata_path = CACHE_DIR / f"{IMAGE_SIZE}_reproducibility_metadata.json"
 with open(metadata_path, "w") as f:
     json.dump(reproducibility_metadata, f, indent=2)
@@ -408,7 +445,7 @@ for key in [
     print(f"  {key}: {getattr(processor, key, None)}")
 
 
-# In[11]:
+# In[ ]:
 
 
 get_ipython().system('jupyter nbconvert --to script 01_embedding.ipynb')

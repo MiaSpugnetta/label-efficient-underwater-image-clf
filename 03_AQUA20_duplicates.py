@@ -13,12 +13,33 @@ from datasets import load_dataset, load_from_disk, DatasetDict
 # In[2]:
 
 
+# Print relative instead of absolute paths throughout the notebook
+import builtins
+
+_original_print = builtins.print
+root = os.getcwd()
+
+def relative_print(*args, **kwargs):
+    args = tuple(
+        arg.replace(root, ".") if isinstance(arg, str) else arg
+        for arg in args
+    )
+    _original_print(*args, **kwargs)
+
+builtins.print = relative_print
+
+
+# In[3]:
+
+
 from pathlib import Path
 import os
 from dotenv import load_dotenv
 
 # Load .env from the current working directory
 load_dotenv()
+
+DINO_MODEL_NAME = "dino_v2"  #"dino_v3" 
 
 IMAGE_SIZE=384  #512 #384 #224 
 BATCH_SIZE=4
@@ -37,8 +58,8 @@ DATASET_PATH = Path(os.getenv(
 ))
 
 # Resolution-specific outputs
-CACHE_DIR = EXPERIMENT_ROOT / "cache" / "embeddings_npy"
-RESULTS_DIR = EXPERIMENT_ROOT / "results"
+CACHE_DIR = EXPERIMENT_ROOT / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy"
+RESULTS_DIR = EXPERIMENT_ROOT / f"{DINO_MODEL_NAME}_results"
 
 # CACHE_DIR.mkdir(parents=True, exist_ok=True)
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -48,7 +69,7 @@ print(f"Dataset: {DATASET_PATH}")
 print(f"Cache:   {CACHE_DIR}")
 
 
-# In[3]:
+# In[4]:
 
 
 if os.path.exists(DATASET_PATH):
@@ -93,7 +114,7 @@ print(f"Test:  {n_test} images")
 print(f"Classes: {CLASS_NAMES}")
 
 
-# In[4]:
+# In[5]:
 
 
 import hashlib
@@ -292,14 +313,15 @@ CONFLICT_TEST_IDX = np.array(sorted(
     for m in g if m["split"] == "test"))
 
 
-# In[5]:
+# In[ ]:
 
 
 import matplotlib.pyplot as plt
 
-RESULTS_DIR = EXPERIMENT_ROOT / "results" / "100_runs_cls_only"
+RESULTS_DIR = EXPERIMENT_ROOT / f"{DINO_MODEL_NAME}_results" / "100_runs_cls_only" 
 
 FIGURES_DIR = RESULTS_DIR / "figures"
+FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
 _ds = {"train": aq_train_ds, "test": aq_test_ds}
 for g in strad_examples:
@@ -316,7 +338,7 @@ for g in strad_examples:
 print(f"Saved: {FIGURES_DIR}/label_conflicts.pdf")
 
 
-# In[6]:
+# In[ ]:
 
 
 _ds = {"train": aq_train_ds, "test": aq_test_ds}
@@ -335,7 +357,7 @@ fig.savefig(FIGURES_DIR / "label_conflicts.pdf", dpi=200, bbox_inches="tight")
 print(f"Saved: {FIGURES_DIR}/label_conflicts.pdf")
 
 
-# In[7]:
+# In[ ]:
 
 
 # ---- 6. visual verification of EVERY straddling group --------------------
@@ -379,7 +401,7 @@ print(f"[verify] confirmed same photograph: "
       f"{len(strad_examples) - len(NOT_SAME_PHOTO)}/{len(strad_examples)} groups")
 
 
-# In[8]:
+# In[ ]:
 
 
 # # Leakage re-evaluation: test set with duplicated images removed

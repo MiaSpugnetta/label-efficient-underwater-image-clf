@@ -8,11 +8,32 @@
 # In[1]:
 
 
+# Print relative instead of absolute paths throughout the notebook
+import os
+import builtins
+
+_original_print = builtins.print
+root = os.getcwd()
+
+def relative_print(*args, **kwargs):
+    args = tuple(
+        str(arg).replace(root, ".") if isinstance(arg, (str, Path))
+        else arg
+        for arg in args
+    )
+    _original_print(*args, **kwargs)
+
+builtins.print = relative_print
+
+
+# In[2]:
+
+
 from pathlib import Path
+import os
 import time
 import numpy as np
 import pandas as pd
-import os
 
 from datasets import load_from_disk
 from sklearn.linear_model import LogisticRegression
@@ -22,6 +43,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 IMAGE_SIZE = 384  #224 #384 #512
+
+DINO_MODEL_NAME = "dino_v2"  # "dino_v3"
 
 PROJECT_PATH = Path(os.getenv("PROJECT_PATH"))
 EXP_PATH = Path(os.getenv(
@@ -35,8 +58,8 @@ DATASET_PATH = Path(os.getenv(
     PROJECT_PATH / "label_efficient_classification" / "data" / "local_aqua20_data",
 ))
 
-CACHE_DIR = EXP_PATH / "cache" / "embeddings_npy"
-OUTPUT_DIR = EXP_PATH / "results" / "solver_ablation"
+CACHE_DIR = EXP_PATH / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy"
+OUTPUT_DIR = EXP_PATH / f"{DINO_MODEL_NAME}_results" / "solver_ablation"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 RANDOM_SEED = 42
@@ -293,7 +316,7 @@ print(summary_df)
 
 # # Dimensionality Reduction Tests
 
-# In[2]:
+# In[3]:
 
 
 from sklearn.decomposition import PCA
@@ -427,7 +450,7 @@ print(pca_summary_df)
 
 # # Classifiers
 
-# In[3]:
+# In[4]:
 
 
 # --- Classifier comparison ablation ---
@@ -551,15 +574,9 @@ df_clf.to_csv(OUTPUT_DIR / "classifier_comparison.csv", index=False)
 print(f"\nSaved: {OUTPUT_DIR / 'classifier_comparison.csv'}")
 
 
-# In[ ]:
-
-
-
-
-
 # # Input resolution choices
 
-# In[ ]:
+# In[6]:
 
 
 # ============================================================
@@ -579,6 +596,9 @@ from tqdm.auto import tqdm
 # -----------------------------
 # Experiment settings
 # -----------------------------
+# DINO_MODEL_NAME = "dino_v3"  # "dino_v2"
+DINO_MODEL_NAME = "dino_v2"
+
 RESOLUTIONS = ["224", "384", "512"]
 C_GRID = [0.1, 1.0, 10.0, 100.0, 1000.0]
 
@@ -614,7 +634,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DIRS = {}
 
 for resolution in RESOLUTIONS:
-    cache_dir = ROOTS[resolution] / "cache" / "embeddings_npy"
+    cache_dir = ROOTS[resolution] / "cache" / f"{DINO_MODEL_NAME}_embeddings_npy"
 
     if not (cache_dir / f"{resolution}_official_train_embeddings.npz").exists():
         raise FileNotFoundError(
@@ -990,7 +1010,7 @@ print("\nSaved results to:")
 print(OUTPUT_DIR)
 
 
-# In[ ]:
+# In[5]:
 
 
 get_ipython().system('jupyter nbconvert --to script Ablations.ipynb')
